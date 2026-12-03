@@ -1,29 +1,27 @@
-# My Advent of AI Slop entry
+# Praga Północ in a snow globe
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+Day 3, "Snow globe", of [Advent of AI Slop](https://advent-of-slop.quesma.com/day/3/).
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+**[Open the page](https://stepowiec.github.io/advent-of-slop-03-snow-globe/)**
 
-## Publishing
+An eerie pixel-art snow globe of Praga Północ, Warsaw: St Florian's Cathedral, the Orthodox cathedral, tenement houses
+with a courtyard shrine, Bazar Różyckiego, a mural that watches you, and the zoo. The snow is white, but yellowish.
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+Drag the globe to shake it, tap it, press space, or shake the phone. After three shakes, let the snow fall.
+There is sound, and blue lights flash slowly near the end (softer with the "reduce motion" system setting).
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+## Sources
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+None. The pictures are drawn in code on a canvas, and the sounds are synthesised with Web Audio.
 
-## More
+## How it was made
 
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
+- Idea and direction: [stepowiec](https://github.com/stepowiec).
+- Model: Claude Opus 5.5. Agent: Claude Code, in the Claude desktop app.
+- Tokens: the session's context stood at about 147,000 tokens shortly before publishing. The total billed was not
+  measured.
 
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+## Commands
 
 ```sh
 pnpm install

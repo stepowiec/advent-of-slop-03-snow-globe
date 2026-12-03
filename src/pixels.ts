@@ -42,7 +42,7 @@ export const seeded = (seed: number) => (): number => {
 const glyphs: Record<string, string> = {
   A: '25755', B: '65656', C: '34443', E: '74647', G: '34553', I: '72227', K: '55655',
   L: '44447', N: '65555', O: '75557', P: '75744', R: '65655', Y: '55222', Z: '71247',
-  Ł: '46447', Ó: '75557', Ż: '71247',
+  Ł: '46447', Ó: '75557', Ż: '71247', '?': '61202',
 };
 
 export const text = (c: Ctx, s: string, x: number, y: number, color: string): void => {

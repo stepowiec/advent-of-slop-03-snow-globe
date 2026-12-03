@@ -8,6 +8,7 @@ const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in index.html');
 app.innerHTML = `
   <canvas tabindex="0" role="button" aria-label="Snow globe of Praga Północ. Press space to shake it."></canvas>
+  <button type="button" class="more" aria-label="More?" hidden></button>
   <p class="hint" aria-live="polite">drag the globe to shake it, or tap it</p>
   <div class="buttons">
     <button type="button" class="sound" aria-pressed="false">sound: on</button>
@@ -20,6 +21,7 @@ const pick = <T extends Element>(selector: string): T => {
 };
 const canvas = pick<HTMLCanvasElement>('canvas');
 const hint = pick<HTMLElement>('.hint');
+const moreButton = pick<HTMLButtonElement>('.more');
 const soundButton = pick<HTMLButtonElement>('.sound');
 const motionButton = pick<HTMLButtonElement>('.motion');
 const screenContext = canvas.getContext('2d');
@@ -35,10 +37,13 @@ const mask = layer(SIZE, SIZE);
 blob(mask, 100, 100, 99, 99, '#000');
 
 // The finale, in seconds after the last flake has landed.
-const SIREN_FROM = 1;
-const ARRIVE = 8;
-const LEAVE = 14;
-const OVER = 18;
+const SIREN_FROM = 0.4;
+const ENTER = 3;
+const SPEED = 52;
+const GONE = 9.6;
+const OVER = 10.6;
+/** Where the blade of the snowplough is, in the pixels of the globe. */
+const bladeAt = (time: number): number => -4 + (time - ENTER) * SPEED;
 
 let W = 0;
 let H = 0;
@@ -47,6 +52,9 @@ let room = layer(1, 1);
 let shakes = 0;
 let finale = -1;
 let sirenOn = false;
+let asking = false;
+let moon = 0;
+let moonAim = 0;
 let now = 0;
 const offset = { x: 0, y: 0 };
 const aim = { x: 0, y: 0 };
@@ -94,11 +102,38 @@ const reversals: number[] = [];
 let lastReversal = -10;
 let shaking = false;
 
+/** Yes, please. */
+const more = (): void => {
+  asking = false;
+  finale = -1;
+  sirenOn = false;
+  shakes = 0;
+  moreButton.hidden = true;
+  hint.textContent = 'fresh delivery. shake it';
+  snow.refill();
+};
+{
+  const label = layer(25, 9);
+  // An M needs five pixels, one more than the small font has.
+  for (const [x, y, w, h] of [[2, 2, 1, 5], [6, 2, 1, 5], [3, 3, 1, 1], [5, 3, 1, 1], [4, 4, 1, 1]] as const) rect(label, x, y, w, h, '#f5ebbd');
+  text(label, 'ORE?', 8, 2, '#f5ebbd');
+  moreButton.append(label.canvas);
+  moreButton.addEventListener('click', () => {
+    sound.start();
+    more();
+    canvas.focus({ preventScroll: true });
+  });
+}
+
 const beginShake = (): void => {
   lastReversal = now;
   if (shaking) return;
   shaking = true;
-  if (finale < 0) shakes++;
+  if (asking) more();
+  if (finale < 0) {
+    shakes++;
+    moonAim += (Math.PI * 2) / 3;
+  }
   sound.shake(shakes);
   snow.stir(0.9);
   hint.textContent = finale >= 0 ? 'too late' : (['once', 'twice', 'now let it fall'][Math.min(shakes, 3) - 1] ?? '');
@@ -208,8 +243,8 @@ soundButton.addEventListener('click', () => {
 /** How strong the lights are overall, 0 to 1. */
 const presence = (): number => {
   if (finale < SIREN_FROM) return 0;
-  if (finale < ARRIVE) return ((finale - SIREN_FROM) / (ARRIVE - SIREN_FROM)) ** 1.6;
-  return finale < LEAVE ? 1 : Math.max(0, 1 - (finale - LEAVE) / (OVER - LEAVE));
+  if (finale < ENTER + 1) return ((finale - SIREN_FROM) / (ENTER + 1 - SIREN_FROM)) ** 1.6;
+  return finale < GONE - 1.5 ? 1 : Math.max(0, 1 - (finale - GONE + 1.5) / (OVER - GONE + 1.5));
 };
 
 /** Left and right take turns, slowly enough (about one flash a second each) to be safe to look at. */
@@ -218,9 +253,40 @@ const beacon = (side: 0 | 1): number => {
   return calm.matches ? 0.25 + 0.2 * wave : Math.max(0, wave) ** 0.6;
 };
 
-const smooth = (t: number): number => {
-  const k = Math.max(0, Math.min(1, t));
-  return k * k * (3 - 2 * k);
+/** The lights come from the left, and leave to the right. */
+const sideLight = (side: 0 | 1): number => {
+  const across = Math.max(0, Math.min(1, (finale - ENTER) / (GONE - ENTER)));
+  return beacon(side) * presence() * Math.min(1, (side === 0 ? 1 - across : across) * 2);
+};
+
+const plough = (c: Ctx, blade: number, y: number): void => {
+  const x = Math.round(blade) - 47;
+  // Cargo box with the company logo: a pill.
+  rect(c, x, y, 29, 15, '#c8641e');
+  rect(c, x, y, 29, 1, '#ee9440');
+  rect(c, x, y + 14, 29, 1, '#7e3c14');
+  rect(c, x + 4, y + 2, 21, 11, '#efe8d2');
+  rect(c, x + 7, y + 4, 15, 7, '#25222b');
+  rect(c, x + 6, y + 5, 17, 5, '#25222b');
+  rect(c, x + 8, y + 5, 7, 5, '#d5283c');
+  rect(c, x + 7, y + 6, 1, 3, '#d5283c');
+  rect(c, x + 15, y + 5, 6, 5, '#ffffff');
+  rect(c, x + 21, y + 6, 1, 3, '#ffffff');
+  rect(c, x + 9, y + 6, 4, 1, '#ff8d93');
+  // Cab.
+  rect(c, x + 30, y + 2, 11, 13, '#d8741f');
+  rect(c, x + 33, y + 4, 8, 5, '#1b2330');
+  rect(c, x + 36, y + 5, 2, 3, '#d8a88a');
+  rect(c, x + 40, y + 11, 2, 2, '#fff2b8');
+  rect(c, x + 33, y, 4, 2, Math.sin(now * 6) > 0 ? '#ffc04a' : '#8a4a10');
+  rect(c, x, y + 15, 42, 2, '#1c1a1f');
+  for (const wx of [3, 11, 32]) {
+    rect(c, x + wx, y + 14, 7, 6, '#0d0d11');
+    rect(c, x + wx + 2, y + 16, 3, 2, '#7c7f86');
+  }
+  // Blade.
+  rect(c, x + 41, y + 15, 3, 1, '#4c4f55');
+  for (let i = 0; i < 12; i++) rect(c, x + 43 + (i > 8 ? 1 : 0), y + 9 + i, 3, 1, i % 4 < 2 ? '#e0b93a' : '#2b2a2e');
 };
 
 const car = (c: Ctx, x: number, y: number, facing: 1 | -1, lit: number): void => {
@@ -262,8 +328,9 @@ const glow = (c: Ctx, x: number, y: number, radius: number, rgb: string, alpha: 
 /** Somebody stands in the street. Nobody sees them walk. */
 const STANDS = [[60, 157], [137, 158], [103, 161], [84, 166]] as const;
 const drawFigure = (c: Ctx): void => {
-  if (finale >= ARRIVE - 2) return;
   const [x, y] = STANDS[Math.min(shakes, 3)] ?? STANDS[0];
+  // Nobody sees them leave either.
+  if (finale >= 0 && bladeAt(finale) > x) return;
   rect(c, x, y - 10, 3, 3, '#07060a');
   rect(c, x - 1, y - 7, 5, 5, '#07060a');
   rect(c, x, y - 2, 1, 3, '#07060a');
@@ -274,13 +341,54 @@ const drawFigure = (c: Ctx): void => {
   }
 };
 
+const MOON_MARKS = [[-4, -3, 2.4], [3, 1, 2.9], [-2, 4, 1.8], [2, -5, 1.4]] as const;
+const drawMoon = (c: Ctx): void => {
+  const cos = Math.cos(moon);
+  const sin = Math.sin(moon);
+  for (let y = -9; y <= 9; y++) {
+    for (let x = -9; x <= 9; x++) {
+      if (x * x + y * y > 84) continue;
+      const u = x * cos + y * sin;
+      const v = y * cos - x * sin;
+      const mark = MOON_MARKS.some(([a, b, r]) => Math.hypot(u - a, v - b) < r);
+      const dark = Math.hypot(u + 5, v + 2) > 11.5;
+      rect(c, 143 + x, 44 + y, 1, 1, dark ? '#4b4432' : mark ? '#857643' : '#c2b26d');
+    }
+  }
+};
+
+/** Asleep, awake, and far too awake. */
+const drawEyes = (c: Ctx, gaze: { x: number; y: number }): void => {
+  const gx = Math.round(gaze.x * 1.5);
+  const gy = gaze.y > 0.2 ? 1 : 0;
+  for (const x of [116, 126]) {
+    if (shakes < 2) {
+      rect(c, x, 101, 1, 1, '#1d1a22');
+      rect(c, x + 1, 102, 5, 1, '#1d1a22');
+      rect(c, x + 6, 101, 1, 1, '#1d1a22');
+      for (const dx of [1, 3, 5]) rect(c, x + dx, 103, 1, 1, '#1d1a22');
+    } else if (shakes === 2) {
+      rect(c, x, 99, 7, 5, '#1d1a22');
+      rect(c, x + 1, 100, 5, 3, '#efe6c2');
+      rect(c, x + 2 + gx, 100 + gy, 2, 2, '#1d1a22');
+    } else {
+      blob(c, x + 3, 101, 4, 5, '#1d1a22');
+      blob(c, x + 3, 101, 3, 4, '#e0202c');
+      rect(c, x + 1, 98, 1, 2, '#ff8a7a');
+      rect(c, x + 2 + gx, 100 + gy, 2, 3, '#120509');
+    }
+  }
+  if (shakes >= 3) glow(c, 124, 101, 18, '200,20,20', 0.22 + 0.06 * Math.sin(now * 3));
+};
+
 const drawBall = (): void => {
   const c = ball;
   const power = presence();
-  const left = beacon(0) * power;
-  const right = beacon(1) * power;
+  const left = sideLight(0);
+  const right = sideLight(1);
   c.globalCompositeOperation = 'source-over';
   c.drawImage(sky.canvas, 0, 0);
+  drawMoon(c);
   for (let i = 0; i < 7; i++) {
     const rise = (now * 2.5 + i * 5) % 35;
     blob(c, Math.round(56 + rise * 0.5 + Math.sin(now * 0.5 + i)), Math.round(57 - rise), 1 + Math.floor(rise / 10), 1 + Math.floor(rise / 14), '#2a262d');
@@ -297,9 +405,9 @@ const drawBall = (): void => {
     }
     rect(c, p.x, p.y + 3, p.w, 1, on ? '#8d6a30' : '#26242b');
   });
-  // The painted eyes follow you, and the police.
-  const gaze = power > 0.05 ? { x: left > right ? -1 : 1, y: 1 } : look;
-  for (const x of [118, 128]) rect(c, x + Math.round(gaze.x * 1.5), 100 + (gaze.y > 0.2 ? 1 : 0), 2, 2, '#7a0f18');
+  // The painted eyes follow you, and later the pursuit.
+  const blade = bladeAt(finale);
+  drawEyes(c, power > 0.05 ? { x: Math.max(-1, Math.min(1, (blade - 124) / 50)), y: 1 } : look);
   rect(c, 48, 143, 1, 1, Math.sin(now * 9) + Math.sin(now * 5.3) > -0.6 ? '#ff7a4a' : '#a3382c');
   glow(c, 48, 143, 8, '190,70,30', 0.22);
   for (let i = 0; i < 4; i++) {
@@ -316,15 +424,15 @@ const drawBall = (): void => {
 
   snow.draw(c, true);
   drawFigure(c);
-  if (finale > ARRIVE - 3) {
-    const enter = smooth((finale - ARRIVE + 3) / 3);
-    const exit = smooth((finale - LEAVE) / 3) * 160;
-    car(c, Math.round(-30 + enter * 78 + exit), 152, 1, left);
-    car(c, Math.round(200 - enter * 84 - exit), 160, -1, right);
-    const lampLeft = -16 + enter * 78 + exit;
-    const lampRight = 216 - enter * 84 - exit;
-    glow(c, lampLeft, 151, 70, '30,80,255', left * 0.8);
-    glow(c, lampRight, 159, 70, '30,80,255', right * 0.8);
+  if (finale > ENTER - 1 && finale < OVER) {
+    for (const [behind, y, side] of [[125, 154, 1], [88, 159, 0]] as const) {
+      const x = Math.round(blade - behind + Math.sin(now * 3 + side * 2) * 2);
+      const lit = beacon(side);
+      car(c, x, y, 1, lit);
+      glow(c, x + 14, y, 60, '30,80,255', lit * 0.7);
+    }
+    plough(c, blade, 152);
+    glow(c, blade - 12, 152, 26, '255,150,30', 0.25 + 0.15 * Math.sin(now * 6));
   }
   glow(c, 0, 140, 130, '20,60,230', left * 0.55);
   glow(c, 200, 140, 130, '20,60,230', right * 0.55);
@@ -383,9 +491,8 @@ const drawBlinds = (side: 0 | 1, strength: number): void => {
 };
 
 const draw = (): void => {
-  const power = presence();
-  const left = beacon(0) * power;
-  const right = beacon(1) * power;
+  const left = sideLight(0);
+  const right = sideLight(1);
   const jolt = wobble > 0 ? Math.sin(wobble * 30) * 11 * Math.min(1, wobble * 2) * (calm.matches ? 0.2 : 1) : 0;
   const x = Math.round(W / 2 + offset.x + jolt);
   const y = Math.round(H / 2 - 12 + offset.y);
@@ -420,23 +527,25 @@ const step = (dt: number): void => {
     shaking = false;
     reversals.length = 0;
   }
-  snow.step(dt);
+  snow.step(dt, shakes >= 3 && !shaking);
+  moon += (moonAim - moon) * (1 - Math.exp(-dt * 3));
 
   if (finale < 0 && shakes >= 3 && !shaking && snow.settled) {
     finale = 0;
     hint.textContent = '';
   }
   if (finale < 0) return;
+  const from = bladeAt(finale);
   finale += dt;
+  if (finale > ENTER && from <= SIZE) snow.plough(from, bladeAt(finale));
   if (!sirenOn && finale >= SIREN_FROM) {
     sirenOn = true;
-    sound.sirens(ARRIVE - SIREN_FROM);
+    sound.pursuit(ENTER + 3 - SIREN_FROM, OVER + 1 - SIREN_FROM);
   }
-  if (finale >= OVER) {
-    finale = -1;
-    sirenOn = false;
-    shakes = 0;
-    hint.textContent = 'you saw nothing. shake it again';
+  if (!asking && finale >= OVER) {
+    asking = true;
+    hint.textContent = '';
+    moreButton.hidden = false;
   }
 };
 

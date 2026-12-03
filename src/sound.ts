@@ -90,52 +90,56 @@ export class Sound {
     }
   }
 
-  /** Two cars from two sides. They come closer, then both sirens stop at `seconds`. */
-  sirens(seconds: number): void {
+  /** A snowplough and two police cars, from far left to far right. They are nearest after `near` seconds. */
+  pursuit(near: number, seconds: number): void {
     const { ctx, out, noise } = this;
     if (!ctx || !out || !noise) return;
     const t = ctx.currentTime;
-    const end = t + seconds;
-    for (const [side, rate, low] of [[-0.9, 0.42, 620], [0.9, 0.5, 570]] as const) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      for (let s = 0; s <= seconds; s += 0.05) {
-        const wail = 0.5 - 0.5 * Math.cos(s * rate * Math.PI * 2);
-        osc.frequency.linearRampToValueAtTime(low + wail * 680, t + s + 0.01);
-      }
-      osc.frequency.setValueAtTime(low + 300, end);
-      osc.frequency.exponentialRampToValueAtTime(140, end + 0.5);
+    const pass = (level: number, from: number): AudioNode => {
       const far = ctx.createBiquadFilter();
       far.type = 'lowpass';
       far.frequency.setValueAtTime(350, t);
-      far.frequency.exponentialRampToValueAtTime(3200, end);
+      far.frequency.exponentialRampToValueAtTime(3200, t + near);
+      far.frequency.exponentialRampToValueAtTime(300, t + seconds);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.exponentialRampToValueAtTime(0.1, end - 0.5);
-      g.gain.setValueAtTime(0.1, end);
-      g.gain.linearRampToValueAtTime(0, end + 0.5);
+      g.gain.exponentialRampToValueAtTime(level, t + near);
+      g.gain.exponentialRampToValueAtTime(0.001, t + seconds);
       const pan = ctx.createStereoPanner();
-      pan.pan.setValueAtTime(side, t);
-      pan.pan.linearRampToValueAtTime(side * 0.3, end);
-      osc.connect(far).connect(g).connect(pan).connect(out);
+      pan.pan.setValueAtTime(-0.9, t);
+      pan.pan.setValueAtTime(-0.9, t + from);
+      pan.pan.linearRampToValueAtTime(0.9, t + seconds - 1);
+      far.connect(g).connect(pan).connect(out);
       // An echo off the tenements.
       const echo = ctx.createDelay(1);
       echo.delayTime.value = 0.31;
       const echoGain = ctx.createGain();
       echoGain.gain.value = 0.35;
       pan.connect(echo).connect(echoGain).connect(out);
+      return far;
+    };
+    for (const [rate, low] of [[0.42, 620], [0.5, 570]] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      for (let s = 0; s <= seconds; s += 0.05) {
+        const wail = 0.5 - 0.5 * Math.cos(s * rate * Math.PI * 2);
+        // Lower once they have gone by.
+        const doppler = 1.04 - 0.1 / (1 + Math.exp((near - s) * 2.5));
+        osc.frequency.linearRampToValueAtTime((low + wail * 680) * doppler, t + s + 0.01);
+      }
+      osc.connect(pass(0.1, near - 2));
       osc.start(t);
-      osc.stop(end + 0.6);
+      osc.stop(t + seconds);
     }
-    // A word or two on the police radio.
-    for (const [at, length] of [[1.6, 0.5], [2.4, 0.9], [4.2, 0.35]] as const) {
-      const { source, filter } = this.hiss(ctx, noise, 'bandpass', 1700, 3);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0, t);
-      for (let s = 0; s < length; s += 0.07) g.gain.setValueAtTime(0.04 + Math.random() * 0.12, end + at + s);
-      g.gain.setValueAtTime(0, end + at + length);
-      filter.connect(g).connect(out);
-      source.stop(end + at + length + 0.1);
-    }
+    // The diesel, and the blade on the cobbles.
+    const diesel = ctx.createOscillator();
+    diesel.type = 'square';
+    diesel.frequency.value = 43;
+    diesel.connect(pass(0.16, near - 2));
+    diesel.start(t);
+    diesel.stop(t + seconds);
+    const scrape = this.hiss(ctx, noise, 'bandpass', 2100, 2);
+    scrape.filter.connect(pass(0.22, near - 2));
+    scrape.source.stop(t + seconds);
   }
 }

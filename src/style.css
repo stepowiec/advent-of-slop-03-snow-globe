@@ -53,3 +53,30 @@ button {
   font: 0.75rem/1.3 ui-monospace, Menlo, monospace;
   cursor: pointer;
 }
+
+.more {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  padding: 0;
+  border: 4px solid #f5ebbd;
+  background: #0d0e18;
+  transform: translate(-50%, -50%);
+}
+
+.more[hidden] {
+  display: none;
+}
+
+.more canvas {
+  position: static;
+  display: block;
+  width: 225px;
+  height: 81px;
+  cursor: pointer;
+}
+
+.more:hover,
+.more:focus-visible {
+  background: #7a0f18;
+}

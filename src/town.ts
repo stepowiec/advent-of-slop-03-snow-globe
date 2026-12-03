@@ -18,10 +18,7 @@ const drawSky = (c: Ctx): void => {
       rect(c, x, y, 1, 1, bands[Math.floor(t) + (t % 1 > dither ? 1 : 0)] ?? '#6b5532');
     }
   }
-  blob(c, 143, 44, 9, 9, '#4b4432');
-  blob(c, 143, 44, 7, 7, '#b5a565');
-  blob(c, 141, 42, 2, 2, '#97884f');
-  rect(c, 145, 47, 3, 2, '#97884f');
+  blob(c, 143, 44, 12, 12, '#33302c');
   // Far roofs and the chimney of the old vodka factory.
   const r = seeded(11);
   for (let x = 0; x < SIZE; x += 9) rect(c, x, 112 + r() * 16, 9, 60, '#2a2226');
@@ -110,7 +107,7 @@ const tenement = (c: Ctx, panes: Pane[]): void => {
   rect(c, 47, 138, 3, 5, '#6f95b5');
 };
 
-/** The windowless side wall of a tenement, painted over. Its pupils are drawn by the page. */
+/** The windowless side wall of a tenement, painted over. Its eyes are drawn by the page. */
 const mural = (c: Ctx, panes: Pane[]): void => {
   const r = seeded(31);
   rect(c, 108, 72, 46, 82, '#50483f');
@@ -122,10 +119,6 @@ const mural = (c: Ctx, panes: Pane[]): void => {
   for (const a of [-11, -7, -3, 1, 5, 9]) rect(c, 124 + a, 77 + Math.abs(a) / 2, 2, 12, '#a5423e');
   blob(c, 124, 103, 10, 17, '#c9bd98');
   for (let y = 90; y < 120; y++) rect(c, 130, y, Math.max(0, 4 - Math.abs(y - 104) / 5), 1, '#9b8f74');
-  for (const x of [116, 126]) {
-    rect(c, x, 99, 7, 5, '#1d1a22');
-    rect(c, x + 1, 100, 5, 3, '#efe6c2');
-  }
   rect(c, 124, 104, 1, 6, '#9b8f74');
   rect(c, 119, 113, 11, 1, '#5c1f26');
   for (let x = 120; x < 130; x += 2) rect(c, x, 112, 1, 3, '#5c1f26');
